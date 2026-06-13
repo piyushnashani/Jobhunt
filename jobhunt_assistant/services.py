@@ -1179,3 +1179,137 @@ def run_onboarding(resume_path: str | None = None) -> dict:
         "profile": profile,
         "resume_path": load_resume().get("resume_path", ""),
     }
+
+
+def import_external_profile(
+    profile_path: str | None = None,
+    answers_path: str | None = None,
+) -> dict:
+    """Import profile.json and/or answers.json from external paths into .jobhunt/."""
+    initialize_workspace()
+    result: dict = {"imported": []}
+
+    if profile_path:
+        ext_profile = read_json(Path(profile_path), {})
+        if ext_profile:
+            current = load_profile()
+            # Merge candidate
+            if "candidate" in ext_profile:
+                current["candidate"] = {
+                    **current.get("candidate", {}),
+                    **{k: v for k, v in ext_profile["candidate"].items() if v is not None},
+                }
+            # Merge preferences
+            if "preferences" in ext_profile:
+                current["preferences"] = {
+                    **current.get("preferences", {}),
+                    **{k: v for k, v in ext_profile["preferences"].items() if v is not None},
+                }
+            # Replace restricted companies
+            if "restricted_companies" in ext_profile:
+                current["restricted_companies"] = ext_profile["restricted_companies"]
+            save_profile(current)
+            result["imported"].append("profile")
+            result["profile"] = current
+
+    if answers_path:
+        ext_answers = read_json(Path(answers_path), {})
+        if ext_answers:
+            current_answers = load_answers()
+            for key, value in ext_answers.items():
+                normalized = key.strip().lower()
+                if value is not None and str(value).strip():
+                    current_answers[normalized] = str(value)
+            save_answers(current_answers)
+            result["imported"].append("answers")
+            result["answers_count"] = len(current_answers)
+
+    export_browser_profile()
+    return result
+
+
+def run_auto_apply(
+    min_daily: int = 80,
+    max_daily: int = 100,
+    chrome_profile_dir: str | None = None,
+    resume_path: str = "",
+) -> dict:
+    """Run supervised LinkedIn Easy Apply preparation."""
+    import logging
+
+    if min_daily < 1 or max_daily < min_daily or max_daily > 100:
+        return {
+            "error": "Session limits must satisfy 1 <= min_daily <= max_daily <= 100."
+        }
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+
+    initialize_workspace()
+    profile = load_profile()
+    answers = load_answers()
+
+    if not resume_path:
+        resume_path = load_resume().get("resume_path", "")
+
+    # Validate profile
+    prefs = profile.get("preferences", {})
+    titles = prefs.get("target_titles", [])
+    if not titles:
+        return {"error": "No target_titles configured in profile. Run 'onboard' or 'import-profile' first."}
+
+    restricted = profile.get("restricted_companies", [])
+    print(f"\nJobHunt Supervised Easy Apply")
+    print(f"============================")
+    print(f"Target roles: {', '.join(titles)}")
+    print(f"Restricted companies: {', '.join(restricted) if restricted else 'none'}")
+    print(f"Resume: {resume_path or 'not set'}")
+    print(f"Session limit: {min_daily}-{max_daily} user-confirmed submissions")
+    print("Final review and submission always remain under your control.")
+    print()
+
+    from .linkedin_automator import LinkedInAutomator
+
+    automator = LinkedInAutomator(
+        profile=profile,
+        answers=answers,
+        resume_path=resume_path,
+        chrome_profile_dir=chrome_profile_dir,
+        daily_min=min_daily,
+        daily_max=max_daily,
+    )
+
+    try:
+        stats = automator.run()
+    finally:
+        automator.close()
+
+    # Save new questions
+    for question in set(stats.new_questions):
+        record_pending_question(question)
+
+    # Save results to file
+    session_results = {
+        "submitted_by_user": stats.submitted,
+        "skipped": stats.skipped,
+        "blocked": stats.blocked,
+        "failed": stats.failed,
+        "total_processed": stats.total_processed,
+        "new_questions": list(set(stats.new_questions)),
+        "results": [
+            {
+                "job_id": r.job_id,
+                "title": r.title,
+                "company": r.company,
+                "url": r.url,
+                "status": r.status,
+                "reason": r.reason,
+                "score": r.score,
+            }
+            for r in stats.results
+        ],
+    }
+    write_json(APP_DIR / "auto_apply_session.json", session_results)
+    return session_results

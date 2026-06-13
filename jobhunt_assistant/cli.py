@@ -19,6 +19,7 @@ from .services import (
     export_review_insights,
     export_shortlist_for_browser,
     clear_job_history,
+    import_external_profile,
     import_intake_bundle,
     initialize_workspace,
     load_answers,
@@ -31,6 +32,7 @@ from .services import (
     remove_job_history,
     record_pending_question,
     review_jobs,
+    run_auto_apply,
     run_jobhunt,
     run_onboarding,
     set_resume,
@@ -122,6 +124,23 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("export-dashboard", help="Export a consolidated dashboard JSON")
     subparsers.add_parser("export-dashboard-html", help="Export a local HTML dashboard")
     subparsers.add_parser("show-profile", help="Print the active profile")
+
+    auto_apply_parser = subparsers.add_parser(
+        "auto-apply",
+        help="Prepare LinkedIn Easy Apply forms for manual review and submission",
+    )
+    auto_apply_parser.add_argument("--min-daily", type=int, default=80, help="Minimum daily application target")
+    auto_apply_parser.add_argument("--max-daily", type=int, default=100, help="Maximum daily application target")
+    auto_apply_parser.add_argument("--chrome-profile", default=None, help="Path to Chrome user data directory for persistent login")
+    auto_apply_parser.add_argument("--resume", default=None, help="Path to resume file to upload")
+
+    import_profile_parser = subparsers.add_parser(
+        "import-profile",
+        help="Import profile.json and answers.json from external paths into the workspace",
+    )
+    import_profile_parser.add_argument("--profile", default=None, help="Path to external profile.json")
+    import_profile_parser.add_argument("--answers", default=None, help="Path to external answers.json")
+
     return parser
 
 
@@ -286,6 +305,28 @@ def main() -> None:
 
     if args.command == "show-profile":
         print(json.dumps(load_profile(), indent=2))
+        return
+
+    if args.command == "auto-apply":
+        resume = args.resume
+        if not resume:
+            from .services import load_resume
+            resume = load_resume().get("resume_path", "")
+        output = run_auto_apply(
+            min_daily=args.min_daily,
+            max_daily=args.max_daily,
+            chrome_profile_dir=args.chrome_profile,
+            resume_path=resume,
+        )
+        print(json.dumps(output, indent=2))
+        return
+
+    if args.command == "import-profile":
+        output = import_external_profile(
+            profile_path=args.profile,
+            answers_path=args.answers,
+        )
+        print(json.dumps(output, indent=2))
         return
 
     parser.error("Unknown command")

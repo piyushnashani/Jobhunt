@@ -1,9 +1,12 @@
 [project]
 name = "jobhunt-assistant"
-version = "0.1.0"
-description = "A reusable job application assistant focused on preference matching and application prep."
+version = "0.2.0"
+description = "A reusable job application assistant focused on preference matching and LinkedIn Easy Apply automation."
 readme = "README.md"
 requires-python = ">=3.11"
+dependencies = [
+    "selenium>=4.15.0",
+]
 
 [project.scripts]
 jobhunt = "jobhunt_assistant.cli:main"
@@ -11,3 +14,6 @@ jobhunt = "jobhunt_assistant.cli:main"
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["jobhunt_assistant*"]

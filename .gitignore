@@ -27,3 +27,6 @@ venv/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Local mail-patch handoff file
+/jobhunt_update.txt

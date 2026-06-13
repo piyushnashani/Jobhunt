@@ -1,0 +1,50 @@
+{
+  "candidate": {
+    "name": "Your Full Name",
+    "email": "your.email@example.com",
+    "phone": "+1234567890",
+    "location": "Your City, Country",
+    "years_experience_total": 3
+  },
+  "preferences": {
+    "target_titles": [
+      "Data Scientist",
+      "ML Engineer",
+      "AI Engineer"
+    ],
+    "required_keywords": [
+      "python"
+    ],
+    "preferred_keywords": [
+      "machine learning",
+      "deep learning",
+      "pytorch",
+      "tensorflow"
+    ],
+    "excluded_keywords": [
+      "unpaid",
+      "commission only"
+    ],
+    "minimum_salary": 0,
+    "minimum_salary_currency": "",
+    "minimum_experience_years": 0,
+    "locations": [
+      "Remote",
+      "United States"
+    ],
+    "job_types": [
+      "full-time"
+    ],
+    "easy_apply_only": true,
+    "daily_review_limit": 80,
+    "target_description_keywords": [
+      "machine learning",
+      "deep learning",
+      "NLP",
+      "computer vision"
+    ]
+  },
+  "restricted_companies": [
+    "Your Current Employer"
+  ]
+}

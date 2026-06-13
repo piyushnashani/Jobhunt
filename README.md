@@ -56,6 +56,17 @@ Public API results are labeled as external applications. To include those in the
 py -m jobhunt_assistant.cli run --allow-external
 ```
 
+To launch the supervised LinkedIn Easy Apply helper:
+
+```powershell
+py -m pip install -e .
+py -m jobhunt_assistant.cli auto-apply
+```
+
+The helper searches and evaluates LinkedIn jobs, fills known fields, uploads
+the configured resume, and pauses for unanswered questions. It never clicks
+the final Submit button; review and submission remain manual.
+
 For US-focused Adzuna searches, set `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`, then run:
 
 ```powershell
