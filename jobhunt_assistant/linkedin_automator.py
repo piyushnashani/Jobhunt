@@ -19,6 +19,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 from selenium import webdriver
 from selenium.common.exceptions import (
@@ -343,31 +344,44 @@ class LinkedInAutomator:
         """Get all job listing cards from the current search results page."""
         if not self.driver:
             return []
-        try:
-            WebDriverWait(self.driver, 10).until(
-                EC.presence_of_element_located((By.CSS_SELECTOR, ".jobs-search-results-list"))
-            )
-        except TimeoutException:
-            logger.warning("Job results list not found on page.")
-            return []
-
-        # Scroll through the job list to load all cards
-        try:
-            results_list = self.driver.find_element(By.CSS_SELECTOR, ".jobs-search-results-list")
-            for _ in range(3):
-                self.driver.execute_script(
-                    "arguments[0].scrollTop = arguments[0].scrollHeight;", results_list
-                )
-                _human_delay(1, 2)
-        except (NoSuchElementException, WebDriverException):
-            pass
 
         selectors = [
+            "li[data-occludable-job-id]",
+            "div[data-job-id]",
             ".jobs-search-results__list-item",
             ".job-card-container",
             "li.jobs-search-results__list-item",
             ".scaffold-layout__list-item",
         ]
+        combined_selector = ", ".join(selectors)
+        try:
+            WebDriverWait(self.driver, 15).until(
+                EC.presence_of_element_located((By.CSS_SELECTOR, combined_selector))
+            )
+        except TimeoutException:
+            logger.warning(
+                "No LinkedIn job cards found. Current page: %s",
+                self.driver.current_url,
+            )
+            return []
+
+        # Scroll the results pane when available to trigger lazy-loaded cards.
+        for container_selector in [
+            ".jobs-search-results-list",
+            ".scaffold-layout__list",
+            ".scaffold-layout__list-container",
+        ]:
+            try:
+                results_list = self.driver.find_element(By.CSS_SELECTOR, container_selector)
+                for _ in range(3):
+                    self.driver.execute_script(
+                        "arguments[0].scrollTop = arguments[0].scrollHeight;", results_list
+                    )
+                    _human_delay(0.5, 1.0)
+                break
+            except (NoSuchElementException, WebDriverException):
+                continue
+
         for selector in selectors:
             try:
                 cards = self.driver.find_elements(By.CSS_SELECTOR, selector)
@@ -385,10 +399,17 @@ class LinkedInAutomator:
         try:
             WebDriverWait(self.driver, 8).until(
                 EC.presence_of_element_located(
-                    (By.CSS_SELECTOR, ".jobs-unified-top-card, .job-details-jobs-unified-top-card")
+                    (
+                        By.CSS_SELECTOR,
+                        ".jobs-unified-top-card, "
+                        ".job-details-jobs-unified-top-card, "
+                        ".job-details-jobs-unified-top-card__job-title, "
+                        "#job-details",
+                    )
                 )
             )
         except TimeoutException:
+            logger.warning("Job detail pane did not load for %s", self.driver.current_url)
             return None
 
         title = ""
@@ -434,11 +455,14 @@ class LinkedInAutomator:
             ".jobs-unified-top-card__bullet",
             ".job-details-jobs-unified-top-card__bullet",
             ".jobs-unified-top-card__subtitle-primary-grouping .t-black--light",
+            ".job-details-jobs-unified-top-card__primary-description-container",
         ]:
             try:
                 el = self.driver.find_element(By.CSS_SELECTOR, sel)
                 location = _safe_text(el)
                 if location:
+                    if "primary-description-container" in sel:
+                        location = location.split("·", 1)[0].strip()
                     break
             except NoSuchElementException:
                 continue
@@ -481,7 +505,10 @@ class LinkedInAutomator:
         if match:
             job_id = match.group(1)
         else:
-            job_id = re.sub(r"[^a-zA-Z0-9]", "", f"{title}{company}")[:40]
+            query_job_id = parse_qs(urlparse(url).query).get("currentJobId", [""])[0]
+            job_id = query_job_id or re.sub(
+                r"[^a-zA-Z0-9]", "", f"{title}{company}"
+            )[:40]
 
         if not title:
             return None
@@ -1091,82 +1118,106 @@ class LinkedInAutomator:
 
         applied_job_ids: set[str] = set()
 
+        search_locations = list(dict.fromkeys(locations or [""]))
         for title in titles:
-            if self.stats.submitted >= self.daily_target:
-                break
-
-            location = locations[0] if locations else ""
-            logger.info("Searching: %s in %s", title, location or "any location")
-            print(f"\n--- Searching: {title} in {location or 'any location'} ---")
-
-            for page in range(MAX_SEARCH_PAGES):
+            for location in search_locations:
                 if self.stats.submitted >= self.daily_target:
                     break
 
-                search_url = self._build_search_url(title, location, page)
-                try:
-                    self.driver.get(search_url)
-                except WebDriverException as exc:
-                    logger.error("Failed to load search page: %s", exc)
-                    break
+                logger.info("Searching: %s in %s", title, location or "any location")
+                print(f"\n--- Searching: {title} in {location or 'any location'} ---")
 
-                _human_delay(MIN_PAGE_DELAY, MAX_PAGE_DELAY)
-
-                cards = self._get_job_cards()
-                if not cards:
-                    logger.info("No more job cards on page %d.", page + 1)
-                    break
-
-                logger.info("Found %d job cards on page %d.", len(cards), page + 1)
-
-                for card_index, card in enumerate(cards):
+                for page in range(MAX_SEARCH_PAGES):
                     if self.stats.submitted >= self.daily_target:
                         break
 
+                    search_url = self._build_search_url(title, location, page)
                     try:
-                        result = self._process_single_job(card, card_index)
-                    except Exception as exc:
-                        logger.error("Error processing job card %d: %s", card_index, exc)
-                        continue
+                        self.driver.get(search_url)
+                    except WebDriverException as exc:
+                        logger.error("Failed to load search page: %s", exc)
+                        break
 
-                    if result is None:
-                        continue
+                    _human_delay(MIN_PAGE_DELAY, MAX_PAGE_DELAY)
 
-                    # Skip if already processed
-                    if result.job_id in applied_job_ids:
-                        continue
-                    applied_job_ids.add(result.job_id)
+                    cards = self._get_job_cards()
+                    if not cards:
+                        logger.info("No more job cards on page %d.", page + 1)
+                        break
 
-                    # Record result
-                    self.stats.results.append(result)
-                    if result.status == "submitted":
-                        self.stats.submitted += 1
-                        self.stats.new_questions.extend(result.new_questions)
-                        print(
-                            f"  [SUBMITTED {self.stats.submitted}/{self.daily_target}] "
-                            f"{result.title} @ {result.company}"
-                        )
+                    logger.info("Found %d job cards on page %d.", len(cards), page + 1)
 
-                        # Rate-limit navigation between completed applications.
-                        _human_delay(MIN_DELAY_BETWEEN_APPLIES, MAX_DELAY_BETWEEN_APPLIES)
+                    for card_index, card in enumerate(cards):
+                        if self.stats.submitted >= self.daily_target:
+                            break
 
-                        if self.stats.submitted % BATCH_PAUSE_EVERY == 0:
-                            pause_duration = random.randint(BATCH_PAUSE_MIN, BATCH_PAUSE_MAX)
-                            print(f"\n  Pausing for {pause_duration // 60} minutes...\n")
-                            time.sleep(pause_duration)
+                        try:
+                            result = self._process_single_job(card, card_index)
+                        except Exception as exc:
+                            logger.error("Error processing job card %d: %s", card_index, exc)
+                            continue
 
-                    elif result.status == "skipped":
-                        self.stats.skipped += 1
-                        logger.info("  [SKIPPED] %s @ %s - %s", result.title, result.company, result.reason)
-                    elif result.status == "blocked":
-                        self.stats.blocked += 1
-                        print(f"  [BLOCKED] {result.title} @ {result.company} - {result.reason}")
-                    elif result.status == "failed":
-                        self.stats.failed += 1
-                        logger.info("  [FAILED] %s @ %s - %s", result.title, result.company, result.reason)
+                        if result is None:
+                            continue
 
-                # Small delay between search pages
-                _human_delay(MIN_PAGE_DELAY, MAX_PAGE_DELAY)
+                        # Skip if already processed
+                        if result.job_id in applied_job_ids:
+                            continue
+                        applied_job_ids.add(result.job_id)
+
+                        # Record result
+                        self.stats.results.append(result)
+                        if result.status == "submitted":
+                            self.stats.submitted += 1
+                            self.stats.new_questions.extend(result.new_questions)
+                            print(
+                                f"  [SUBMITTED {self.stats.submitted}/{self.daily_target}] "
+                                f"{result.title} @ {result.company}"
+                            )
+
+                            # Rate-limit navigation between completed applications.
+                            _human_delay(
+                                MIN_DELAY_BETWEEN_APPLIES,
+                                MAX_DELAY_BETWEEN_APPLIES,
+                            )
+
+                            if self.stats.submitted % BATCH_PAUSE_EVERY == 0:
+                                pause_duration = random.randint(
+                                    BATCH_PAUSE_MIN, BATCH_PAUSE_MAX
+                                )
+                                print(
+                                    f"\n  Pausing for {pause_duration // 60} minutes...\n"
+                                )
+                                time.sleep(pause_duration)
+
+                        elif result.status == "skipped":
+                            self.stats.skipped += 1
+                            logger.info(
+                                "  [SKIPPED] %s @ %s - %s",
+                                result.title,
+                                result.company,
+                                result.reason,
+                            )
+                        elif result.status == "blocked":
+                            self.stats.blocked += 1
+                            print(
+                                f"  [BLOCKED] {result.title} @ {result.company} "
+                                f"- {result.reason}"
+                            )
+                        elif result.status == "failed":
+                            self.stats.failed += 1
+                            logger.info(
+                                "  [FAILED] %s @ %s - %s",
+                                result.title,
+                                result.company,
+                                result.reason,
+                            )
+
+                    # Small delay between search pages
+                    _human_delay(MIN_PAGE_DELAY, MAX_PAGE_DELAY)
+
+            if self.stats.submitted >= self.daily_target:
+                break
 
         # Final summary
         print(f"\n{'='*60}")
