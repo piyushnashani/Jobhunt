@@ -275,7 +275,9 @@ class LinkedInAutomator:
         options.add_argument("--start-maximized")
 
         if self.chrome_profile_dir:
-            options.add_argument(f"--user-data-dir={self.chrome_profile_dir}")
+            profile_dir = Path(self.chrome_profile_dir).expanduser().resolve()
+            profile_dir.mkdir(parents=True, exist_ok=True)
+            options.add_argument(f"--user-data-dir={profile_dir}")
 
         return webdriver.Chrome(options=options)
 

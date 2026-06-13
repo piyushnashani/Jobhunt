@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
+from pathlib import Path
 from unittest.mock import patch
 
 from jobhunt_assistant.linkedin_automator import LinkedInAutomator
@@ -29,6 +30,23 @@ class FakeDriver:
 
 
 class LinkedInAutomatorSafetyTests(unittest.TestCase):
+    def test_driver_uses_absolute_chrome_profile_path(self) -> None:
+        automator = LinkedInAutomator.__new__(LinkedInAutomator)
+        automator.chrome_profile_dir = "relative-profile"
+
+        with patch.object(Path, "mkdir"):
+            with patch(
+                    "jobhunt_assistant.linkedin_automator.webdriver.Chrome",
+                    return_value=object(),
+                ) as chrome:
+                automator._create_driver()
+
+        options = chrome.call_args.kwargs["options"]
+        profile_arg = next(
+            arg for arg in options.arguments if arg.startswith("--user-data-dir=")
+        )
+        self.assertTrue(Path(profile_arg.split("=", 1)[1]).is_absolute())
+
     def test_submit_detection_never_clicks_submit_button(self) -> None:
         button = FakeButton()
         automator = LinkedInAutomator.__new__(LinkedInAutomator)

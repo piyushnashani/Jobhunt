@@ -1282,7 +1282,21 @@ def run_auto_apply(
     )
 
     try:
-        stats = automator.run()
+        try:
+            stats = automator.run()
+        except Exception as exc:
+            from selenium.common.exceptions import WebDriverException
+
+            if isinstance(exc, WebDriverException):
+                return {
+                    "error": "Chrome could not start for the supervised session.",
+                    "details": str(exc).splitlines()[0],
+                    "action": (
+                        "Close Chrome windows using the same automation profile, "
+                        "then run the command again."
+                    ),
+                }
+            raise
     finally:
         automator.close()
 
