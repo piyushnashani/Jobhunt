@@ -325,6 +325,12 @@ def review_jobs(
     output = {
         "total_jobs": len(reviewed),
         "eligible_jobs": sum(1 for item in reviewed if item["eligible"]),
+        "easy_apply_jobs": sum(
+            1 for item in reviewed if item.get("job", {}).get("easy_apply", False)
+        ),
+        "external_jobs": sum(
+            1 for item in reviewed if not item.get("job", {}).get("easy_apply", False)
+        ),
         "review_limit": effective_limit,
         "include_handled": include_handled,
         "allow_external": allow_external,
@@ -367,17 +373,38 @@ def run_jobhunt(
 
     export_dashboard()
     export_dashboard_html()
+    insights = export_review_insights()
     linkedin_urls = build_linkedin_search_urls(profile)
+    easy_apply_only = bool(profile.get("preferences", {}).get("easy_apply_only", True))
+    imported_easy_apply_jobs = review.get("easy_apply_jobs", 0)
+    source_mismatch = (
+        easy_apply_only
+        and not allow_external
+        and imported_easy_apply_jobs == 0
+        and len(jobs) > 0
+    )
 
     report = {
         "provider": provider,
         "fetched_jobs": len(jobs),
         "reviewed_jobs": review.get("total_jobs", 0),
         "eligible_jobs": review.get("eligible_jobs", 0),
+        "imported_easy_apply_jobs": imported_easy_apply_jobs,
+        "imported_external_jobs": review.get("external_jobs", 0),
         "session_jobs": len(session.get("jobs", [])),
         "shortlist_jobs": shortlist.get("count", 0),
         "allow_external": allow_external,
+        "linkedin_searches_opened": len(linkedin_urls) if open_outputs else 0,
         "linkedin_easy_apply_searches": linkedin_urls,
+        "top_blockers": insights.get("top_blockers", []),
+        "status": "linkedin_searches_ready" if source_mismatch else "review_complete",
+        "notice": (
+            f"{provider} supplied external listings only. They cannot enter an Easy Apply session. "
+            "The LinkedIn Easy Apply searches were opened separately, but LinkedIn results are not "
+            "imported into the local dashboard."
+            if source_mismatch
+            else ""
+        ),
         "dashboard_path": str(DASHBOARD_HTML_PATH),
         "browser_profile_path": str(extension_profile),
     }
@@ -772,6 +799,9 @@ def export_dashboard() -> dict:
         "summary": {
             "review_total": review.get("total_jobs", 0),
             "review_eligible": review.get("eligible_jobs", 0),
+            "imported_easy_apply_jobs": review.get("easy_apply_jobs", 0),
+            "imported_external_jobs": review.get("external_jobs", 0),
+            "linkedin_searches": len(build_linkedin_search_urls(profile)),
             "session_jobs": len(session.get("jobs", [])),
             "session_events": len(session_log.get("events", [])),
             "handled_jobs": len(job_history.get("jobs", [])),
@@ -964,10 +994,10 @@ def export_dashboard_html() -> str:
         <h1>Review, session, and question status in one place.</h1>
       </div>
       <div class="grid">
-        <div class="stat"><strong>{summary.get("review_total", 0)}</strong><span>Reviewed jobs</span></div>
-        <div class="stat"><strong>{summary.get("review_eligible", 0)}</strong><span>Eligible jobs</span></div>
+        <div class="stat"><strong>{summary.get("review_total", 0)}</strong><span>Reviewed provider jobs</span></div>
+        <div class="stat"><strong>{summary.get("imported_easy_apply_jobs", 0)}</strong><span>Imported Easy Apply jobs</span></div>
+        <div class="stat"><strong>{summary.get("linkedin_searches", 0)}</strong><span>LinkedIn searches</span></div>
         <div class="stat"><strong>{summary.get("session_jobs", 0)}</strong><span>Session jobs</span></div>
-        <div class="stat"><strong>{summary.get("pending_questions", 0)}</strong><span>Pending questions</span></div>
       </div>
     </section>
     <section class="layout">

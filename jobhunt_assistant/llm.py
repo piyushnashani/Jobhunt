@@ -123,8 +123,16 @@ def build_review_insights(review_output: dict, profile: dict) -> dict:
     ]
 
     suggestions: list[str] = []
-    if not eligible_jobs:
-        suggestions.append("No jobs passed the current filter. Consider widening titles, locations, or required keywords.")
+    easy_apply_blocked = blocker_counts.get("Not marked as Easy Apply", 0)
+    if not eligible_jobs and easy_apply_blocked:
+        suggestions.append(
+            "The imported provider returns external applications, not LinkedIn Easy Apply jobs. "
+            "Use the opened LinkedIn searches for Easy Apply results."
+        )
+    elif not eligible_jobs:
+        suggestions.append(
+            "No jobs passed the current filter. Consider widening titles, locations, or required keywords."
+        )
     if sorted_blockers:
         suggestions.append(f"Most common blocker: {sorted_blockers[0][0]}.")
     if profile.get("restricted_companies"):
@@ -133,6 +141,8 @@ def build_review_insights(review_output: dict, profile: dict) -> dict:
     return {
         "total_jobs": review_output.get("total_jobs", 0),
         "eligible_jobs": review_output.get("eligible_jobs", 0),
+        "easy_apply_jobs": review_output.get("easy_apply_jobs", 0),
+        "external_jobs": review_output.get("external_jobs", 0),
         "top_jobs": top_scores,
         "top_blockers": [
             {"reason": reason, "count": count}

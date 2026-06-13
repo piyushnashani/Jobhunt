@@ -676,9 +676,46 @@ class WorkflowTests(unittest.TestCase):
 
                 self.assertEqual(report["fetched_jobs"], 1)
                 self.assertEqual(report["eligible_jobs"], 1)
+                self.assertEqual(report["imported_easy_apply_jobs"], 0)
+                self.assertEqual(report["imported_external_jobs"], 1)
                 self.assertEqual(report["session_jobs"], 1)
                 self.assertTrue(Path(".jobhunt/run_report.json").exists())
                 self.assertTrue(Path(".jobhunt/dashboard.html").exists())
+            finally:
+                os.chdir(original_cwd)
+
+    def test_run_jobhunt_explains_external_provider_easy_apply_mismatch(self) -> None:
+        with TemporaryDirectory() as tmpdir:
+            original_cwd = Path.cwd()
+            try:
+                os.chdir(tmpdir)
+                initialize_workspace()
+                jobs = [
+                    JobPosting(
+                        id="1",
+                        title="Senior Data Engineer",
+                        company="Northwind Data",
+                        location="Remote - United States",
+                        salary_text="$140,000",
+                        easy_apply=False,
+                        description="Python SQL Spark AWS Airflow 5+ years",
+                        url="https://example.com/jobs/1",
+                        source="test",
+                        application_mode="external",
+                    )
+                ]
+                with patch("jobhunt_assistant.services.fetch_jobs", return_value=jobs):
+                    report = run_jobhunt(
+                        provider="remoteok",
+                        pages=1,
+                        limit=5,
+                        open_outputs=False,
+                    )
+
+                self.assertEqual(report["status"], "linkedin_searches_ready")
+                self.assertEqual(report["imported_external_jobs"], 1)
+                self.assertIn("external listings only", report["notice"])
+                self.assertEqual(report["top_blockers"][0]["reason"], "Not marked as Easy Apply")
             finally:
                 os.chdir(original_cwd)
 
