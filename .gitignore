@@ -1,0 +1,29 @@
+# Personal configuration and generated job-search data
+.jobhunt/
+browser_assistant/data/
+
+# Resumes contain personal contact and employment information
+Resume/
+
+# Python build and cache files
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local environments and secrets
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Editor and operating-system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

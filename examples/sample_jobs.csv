@@ -1,0 +1,4 @@
+id,title,company,location,salary_text,easy_apply,description,url
+job-001,Senior Data Engineer,Northwind Data,Remote - United States,"$140,000 - $165,000",true,"We need Python, SQL, Spark, AWS and Airflow experience. 5+ years required.",https://example.com/jobs/job-001
+job-002,Analytics Consultant,Example Restricted Company,"New York, United States","$110,000 - $125,000",true,"Python and SQL required. Consulting background preferred.",https://example.com/jobs/job-002
+job-003,Machine Learning Intern,Startup Labs,Remote - Europe,,false,"Unpaid internship for machine learning research.",https://example.com/jobs/job-003

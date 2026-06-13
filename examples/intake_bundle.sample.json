@@ -1,0 +1,50 @@
+{
+  "candidate": {
+    "name": "Piyush Prakash Nashani",
+    "email": "piyush@example.com",
+    "phone": "1234567890",
+    "location": "United States",
+    "years_experience_total": 5
+  },
+  "preferences": {
+    "target_titles": [
+      "Senior Data Engineer",
+      "Data Engineer"
+    ],
+    "target_description_keywords": [
+      "data pipeline",
+      "etl",
+      "distributed systems"
+    ],
+    "required_keywords": [
+      "python",
+      "sql"
+    ],
+    "preferred_keywords": [
+      "spark",
+      "aws",
+      "airflow"
+    ],
+    "minimum_salary": 150000,
+    "minimum_salary_currency": "USD",
+    "minimum_experience_years": 4,
+    "locations": [
+      "Remote",
+      "United States"
+    ],
+    "easy_apply_only": true,
+    "daily_review_limit": 20
+  },
+  "restricted_companies": [
+    "Example Restricted Company"
+  ],
+  "answers": {
+    "notice period": "2 weeks",
+    "linkedin profile": "https://linkedin.com/in/example",
+    "expected salary": "150000",
+    "years of python experience": "5",
+    "years of sql experience": "5",
+    "years of spark experience": "4"
+  },
+  "resume_path": ".\\Resume\\Piyush_Prakash_Nashani__Resume___June_2026.pdf"
+}

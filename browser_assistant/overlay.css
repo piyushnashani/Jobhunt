@@ -1,0 +1,117 @@
+#jobhunt-assistant-overlay {
+  position: fixed;
+  top: 88px;
+  right: 24px;
+  width: 320px;
+  z-index: 2147483647;
+  font-family: "Segoe UI", Tahoma, sans-serif;
+}
+
+.jobhunt-card {
+  background: linear-gradient(180deg, #10253f 0%, #17375c 100%);
+  color: #f5f8fc;
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.24);
+  padding: 18px 18px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.jobhunt-card h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.jobhunt-subtitle,
+.jobhunt-footnote,
+.jobhunt-empty {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(245, 248, 252, 0.82);
+}
+
+.jobhunt-answer-list {
+  list-style: none;
+  margin: 14px 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.jobhunt-answer-item {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+}
+
+.jobhunt-answer-item strong {
+  font-size: 12px;
+  color: #b9d7ff;
+}
+
+.jobhunt-answer-item span {
+  font-size: 13px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.jobhunt-warning {
+  margin: 10px 0 0;
+  background: rgba(255, 95, 95, 0.18);
+  border: 1px solid rgba(255, 95, 95, 0.42);
+  color: #ffd2d2;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+
+.jobhunt-fit {
+  margin: 10px 0 0;
+  background: rgba(109, 180, 255, 0.14);
+  border: 1px solid rgba(109, 180, 255, 0.35);
+  color: #dcedff;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 12px;
+  display: grid;
+  gap: 4px;
+}
+
+.jobhunt-fit strong {
+  color: #bfe0ff;
+}
+
+.jobhunt-action {
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #d9f3e8;
+  color: #123d35;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.jobhunt-action:hover {
+  background: #bfe8da;
+}
+
+.jobhunt-status {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #eef7ff;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.hidden {
+  display: none;
+}
